@@ -1,0 +1,17 @@
+# ROS/catkin workspace artifacts
+build/
+devel/
+logs/
+install/
+.catkin_tools/
+# catkin marker
+.catkin_workspace
+# Python/cache
+__pycache__/
+*.pyc
+# IDE
+.vscode/
+.idea/
+# ROS bag/temp
+*.bag
+*.active
