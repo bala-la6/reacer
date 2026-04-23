@@ -30,8 +30,8 @@ This is the Gazebo URDF model for the Intel RealSense D435 camera
         <camera name="${camera_name}">
           <horizontal_fov>${69.4*deg_to_rad}</horizontal_fov>
           <image>
-            <width>1920</width>
-            <height>1080</height>
+            <width>640</width>
+            <height>480</height>
             <format>RGB_INT8</format>
           </image>
           <clip>
@@ -45,8 +45,8 @@ This is the Gazebo URDF model for the Intel RealSense D435 camera
           </noise>
         </camera>
         <always_on>1</always_on>
-        <update_rate>60</update_rate>
-        <visualize>1</visualize>
+        <update_rate>30</update_rate>
+        <visualize>0</visualize>
       </sensor>
       <sensor name="${camera_name}ired1" type="camera">
         <camera name="${camera_name}">
@@ -117,20 +117,16 @@ This is the Gazebo URDF model for the Intel RealSense D435 camera
 
     <gazebo>
       <plugin name="${topics_ns}" filename="librealsense_gazebo_plugin.so">
-        <ros>
-        <namespace>$(arg namespace)</namespace>
-        <compressed>false</compressed>
-        <compressedDepth>false</compressedDepth>
-        <theora>false</theora>
-        </ros>
         <prefix>${camera_name}</prefix>
-      	<depthUpdateRate>60.0</depthUpdateRate>
-      	<colorUpdateRate>60.0</colorUpdateRate>
-      	<infraredUpdateRate>60.0</infraredUpdateRate>
+      	<initializationDelaySec>8.0</initializationDelaySec>
+      	<sensorSearchTimeoutSec>180.0</sensorSearchTimeoutSec>
+      	<depthUpdateRate>0.0</depthUpdateRate>
+      	<colorUpdateRate>30.0</colorUpdateRate>
+      	<infraredUpdateRate>0.0</infraredUpdateRate>
       	<depthTopicName>depth/image_raw</depthTopicName>
       	<depthCameraInfoTopicName>depth/camera_info</depthCameraInfoTopicName>
       	<colorTopicName>color/image_raw</colorTopicName>
-      	<colorCameraInfoTopicName>color/camera_info</colorCameraInfoTopicName>
+      	<colorCameraInfoTopicName></colorCameraInfoTopicName>
       	<infrared1TopicName>infra1/image_raw</infrared1TopicName>
       	<infrared1CameraInfoTopicName>infra1/camera_info</infrared1CameraInfoTopicName>
       	<infrared2TopicName>infra2/image_raw</infrared2TopicName>
@@ -141,8 +137,8 @@ This is the Gazebo URDF model for the Intel RealSense D435 camera
       	<infrared2OpticalframeName>${infrared2_optical_frame}</infrared2OpticalframeName>
       	<rangeMinDepth>0.2</rangeMinDepth>
       	<rangeMaxDepth>10.0</rangeMaxDepth>
-      	<pointCloud>true</pointCloud>
-      	<pointCloudTopicName>depth/points</pointCloudTopicName>
+      	<pointCloud>false</pointCloud>
+      	<pointCloudTopicName></pointCloudTopicName>
       	<pointCloudCutoff>0.5</pointCloudCutoff>
       </plugin>
     </gazebo>

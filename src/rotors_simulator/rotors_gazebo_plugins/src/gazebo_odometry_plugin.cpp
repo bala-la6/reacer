@@ -140,6 +140,14 @@ void GazeboOdometryPlugin::Load(physics::ModelPtr _model,
   getSdfParam<int>(_sdf, "measurementDivisor", measurement_divisor_,
                    measurement_divisor_);
   getSdfParam<double>(_sdf, "unknownDelay", unknown_delay_, unknown_delay_);
+  getSdfParam<bool>(_sdf, "publishPose", publish_pose_, publish_pose_);
+  getSdfParam<bool>(_sdf, "publishPoseWithCovariance",
+                    publish_pose_with_covariance_,
+                    publish_pose_with_covariance_);
+  getSdfParam<bool>(_sdf, "publishPosition", publish_position_,
+                    publish_position_);
+  getSdfParam<bool>(_sdf, "publishTransform", publish_transform_,
+                    publish_transform_);
   getSdfParam<double>(_sdf, "covarianceImageScale", covariance_image_scale_,
                       covariance_image_scale_);
 
@@ -435,11 +443,12 @@ void GazeboOdometryPlugin::OnUpdate(const common::UpdateInfo& _info) {
     }
 
     // Publish all the topics, for which the topic name is specified.
-    if (pose_pub_->HasConnections()) {
+    if (pose_pub_ && pose_pub_->HasConnections()) {
       pose_pub_->Publish(odometry_msg.pose().pose());
     }
 
-    if (pose_with_covariance_stamped_pub_->HasConnections()) {
+    if (pose_with_covariance_stamped_pub_ &&
+        pose_with_covariance_stamped_pub_->HasConnections()) {
       gz_geometry_msgs::PoseWithCovarianceStamped
           pose_with_covariance_stamped_msg;
 
@@ -452,7 +461,7 @@ void GazeboOdometryPlugin::OnUpdate(const common::UpdateInfo& _info) {
           pose_with_covariance_stamped_msg);
     }
 
-    if (position_stamped_pub_->HasConnections()) {
+    if (position_stamped_pub_ && position_stamped_pub_->HasConnections()) {
       gz_geometry_msgs::Vector3dStamped position_stamped_msg;
       position_stamped_msg.mutable_header()->CopyFrom(odometry_msg.header());
       position_stamped_msg.mutable_position()->CopyFrom(
@@ -461,7 +470,7 @@ void GazeboOdometryPlugin::OnUpdate(const common::UpdateInfo& _info) {
       position_stamped_pub_->Publish(position_stamped_msg);
     }
 
-    if (transform_stamped_pub_->HasConnections()) {
+    if (transform_stamped_pub_ && transform_stamped_pub_->HasConnections()) {
       gz_geometry_msgs::TransformStamped transform_stamped_msg;
 
       transform_stamped_msg.mutable_header()->CopyFrom(odometry_msg.header());
@@ -524,51 +533,57 @@ void GazeboOdometryPlugin::CreatePubsAndSubs() {
   // =============== POSE MSG SETUP ============= //
   // ============================================ //
 
-  pose_pub_ = node_handle_->Advertise<gazebo::msgs::Pose>(
-      "~/" + namespace_ + "/" + pose_pub_topic_, 1);
+  if (publish_pose_) {
+    pose_pub_ = node_handle_->Advertise<gazebo::msgs::Pose>(
+        "~/" + namespace_ + "/" + pose_pub_topic_, 1);
 
-  connect_gazebo_to_ros_topic_msg.set_gazebo_topic("~/" + namespace_ + "/" +
-                                                   pose_pub_topic_);
-  connect_gazebo_to_ros_topic_msg.set_ros_topic(namespace_ + "/" +
-                                                pose_pub_topic_);
-  connect_gazebo_to_ros_topic_msg.set_msgtype(
-      gz_std_msgs::ConnectGazeboToRosTopic::POSE);
-  connect_gazebo_to_ros_topic_pub->Publish(connect_gazebo_to_ros_topic_msg,
-                                           true);
+    connect_gazebo_to_ros_topic_msg.set_gazebo_topic("~/" + namespace_ + "/" +
+                                                     pose_pub_topic_);
+    connect_gazebo_to_ros_topic_msg.set_ros_topic(namespace_ + "/" +
+                                                  pose_pub_topic_);
+    connect_gazebo_to_ros_topic_msg.set_msgtype(
+        gz_std_msgs::ConnectGazeboToRosTopic::POSE);
+    connect_gazebo_to_ros_topic_pub->Publish(connect_gazebo_to_ros_topic_msg,
+                                             true);
+  }
 
   // ============================================ //
   // == POSE WITH COVARIANCE STAMPED MSG SETUP == //
   // ============================================ //
 
-  pose_with_covariance_stamped_pub_ =
-      node_handle_->Advertise<gz_geometry_msgs::PoseWithCovarianceStamped>(
-          "~/" + namespace_ + "/" + pose_with_covariance_stamped_pub_topic_, 1);
+  if (publish_pose_with_covariance_) {
+    pose_with_covariance_stamped_pub_ =
+        node_handle_->Advertise<gz_geometry_msgs::PoseWithCovarianceStamped>(
+            "~/" + namespace_ + "/" + pose_with_covariance_stamped_pub_topic_, 1);
 
-  connect_gazebo_to_ros_topic_msg.set_gazebo_topic(
-      "~/" + namespace_ + "/" + pose_with_covariance_stamped_pub_topic_);
-  connect_gazebo_to_ros_topic_msg.set_ros_topic(
-      namespace_ + "/" + pose_with_covariance_stamped_pub_topic_);
-  connect_gazebo_to_ros_topic_msg.set_msgtype(
-      gz_std_msgs::ConnectGazeboToRosTopic::POSE_WITH_COVARIANCE_STAMPED);
-  connect_gazebo_to_ros_topic_pub->Publish(connect_gazebo_to_ros_topic_msg,
-                                           true);
+    connect_gazebo_to_ros_topic_msg.set_gazebo_topic(
+        "~/" + namespace_ + "/" + pose_with_covariance_stamped_pub_topic_);
+    connect_gazebo_to_ros_topic_msg.set_ros_topic(
+        namespace_ + "/" + pose_with_covariance_stamped_pub_topic_);
+    connect_gazebo_to_ros_topic_msg.set_msgtype(
+        gz_std_msgs::ConnectGazeboToRosTopic::POSE_WITH_COVARIANCE_STAMPED);
+    connect_gazebo_to_ros_topic_pub->Publish(connect_gazebo_to_ros_topic_msg,
+                                             true);
+  }
 
   // ============================================ //
   // ========= POSITION STAMPED MSG SETUP ======= //
   // ============================================ //
 
-  position_stamped_pub_ =
-      node_handle_->Advertise<gz_geometry_msgs::Vector3dStamped>(
-          "~/" + namespace_ + "/" + position_stamped_pub_topic_, 1);
+  if (publish_position_) {
+    position_stamped_pub_ =
+        node_handle_->Advertise<gz_geometry_msgs::Vector3dStamped>(
+            "~/" + namespace_ + "/" + position_stamped_pub_topic_, 1);
 
-  connect_gazebo_to_ros_topic_msg.set_gazebo_topic("~/" + namespace_ + "/" +
-                                                   position_stamped_pub_topic_);
-  connect_gazebo_to_ros_topic_msg.set_ros_topic(namespace_ + "/" +
-                                                position_stamped_pub_topic_);
-  connect_gazebo_to_ros_topic_msg.set_msgtype(
-      gz_std_msgs::ConnectGazeboToRosTopic::VECTOR_3D_STAMPED);
-  connect_gazebo_to_ros_topic_pub->Publish(connect_gazebo_to_ros_topic_msg,
-                                           true);
+    connect_gazebo_to_ros_topic_msg.set_gazebo_topic("~/" + namespace_ + "/" +
+                                                     position_stamped_pub_topic_);
+    connect_gazebo_to_ros_topic_msg.set_ros_topic(namespace_ + "/" +
+                                                  position_stamped_pub_topic_);
+    connect_gazebo_to_ros_topic_msg.set_msgtype(
+        gz_std_msgs::ConnectGazeboToRosTopic::VECTOR_3D_STAMPED);
+    connect_gazebo_to_ros_topic_pub->Publish(connect_gazebo_to_ros_topic_msg,
+                                             true);
+  }
 
   // ============================================ //
   // ============= ODOMETRY MSG SETUP =========== //
@@ -590,18 +605,20 @@ void GazeboOdometryPlugin::CreatePubsAndSubs() {
   // ======== TRANSFORM STAMPED MSG SETUP ======= //
   // ============================================ //
 
-  transform_stamped_pub_ =
-      node_handle_->Advertise<gz_geometry_msgs::TransformStamped>(
-          "~/" + namespace_ + "/" + transform_stamped_pub_topic_, 1);
+  if (publish_transform_) {
+    transform_stamped_pub_ =
+        node_handle_->Advertise<gz_geometry_msgs::TransformStamped>(
+            "~/" + namespace_ + "/" + transform_stamped_pub_topic_, 1);
 
-  connect_gazebo_to_ros_topic_msg.set_gazebo_topic(
-      "~/" + namespace_ + "/" + transform_stamped_pub_topic_);
-  connect_gazebo_to_ros_topic_msg.set_ros_topic(namespace_ + "/" +
-                                                transform_stamped_pub_topic_);
-  connect_gazebo_to_ros_topic_msg.set_msgtype(
-      gz_std_msgs::ConnectGazeboToRosTopic::TRANSFORM_STAMPED);
-  connect_gazebo_to_ros_topic_pub->Publish(connect_gazebo_to_ros_topic_msg,
-                                           true);
+    connect_gazebo_to_ros_topic_msg.set_gazebo_topic(
+        "~/" + namespace_ + "/" + transform_stamped_pub_topic_);
+    connect_gazebo_to_ros_topic_msg.set_ros_topic(namespace_ + "/" +
+                                                  transform_stamped_pub_topic_);
+    connect_gazebo_to_ros_topic_msg.set_msgtype(
+        gz_std_msgs::ConnectGazeboToRosTopic::TRANSFORM_STAMPED);
+    connect_gazebo_to_ros_topic_pub->Publish(connect_gazebo_to_ros_topic_msg,
+                                             true);
+  }
 
   // ============================================ //
   // ===== "BROADCAST TRANSFORM" MSG SETUP =====  //

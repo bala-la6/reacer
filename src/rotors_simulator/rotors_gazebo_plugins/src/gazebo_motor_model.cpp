@@ -165,6 +165,9 @@ void GazeboMotorModel::Load(physics::ModelPtr _model, sdf::ElementPtr _sdf) {
   getSdfParam<std::string>(
       _sdf, "motorSpeedPubTopic", motor_speed_pub_topic_,
       motor_speed_pub_topic_);
+  if (_sdf->HasElement("publishSpeed")) {
+    publish_speed_ = _sdf->GetElement("publishSpeed")->Get<bool>();
+  }
 
   // Only publish position and force messages if a topic is specified in sdf.
   if (_sdf->HasElement("motorPositionPubTopic")) {

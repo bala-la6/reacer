@@ -20,6 +20,7 @@
 -->
 
 <robot name="$(arg mav_name)" xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:arg name="enable_camera" default="true"/>
   <!-- Instantiate the mav-->
   <xacro:include filename="$(find rotors_description)/urdf/$(arg mav_name)_base.xacro" />
   
@@ -54,15 +55,24 @@
     noise_uniform_angular_velocity="0 0 0"
     enable_odometry_map="false"
     odometry_map=""
-    image_scale="">
+    image_scale=""
+    publish_pose="false"
+    publish_pose_with_covariance="false"
+    publish_position="false"
+    publish_transform="false">
     <inertia ixx="0.00001" ixy="0.0" ixz="0.0" iyy="0.00001" iyz="0.0" izz="0.00001" /> <!-- [kg m^2] [kg m^2] [kg m^2] [kg m^2] [kg m^2] [kg m^2] -->
     <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0" />
   </xacro:odometry_plugin_macro>
 
 
-  <xacro:sensor_d435 parent="${namespace}/base_link">
-    <origin xyz="0.1 0 0.05" rpy="0 0 0"/>
-  </xacro:sensor_d435>
+  <xacro:if value="$(arg enable_camera)">
+    <xacro:sensor_d435
+      name="${namespace}_camera"
+      topics_ns="${namespace}_camera"
+      parent="${namespace}/base_link">
+      <origin xyz="0.1 0 0.05" rpy="0 0 0"/>
+    </xacro:sensor_d435>
+  </xacro:if>
 
 
 

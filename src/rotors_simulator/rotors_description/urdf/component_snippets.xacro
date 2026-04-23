@@ -357,7 +357,8 @@
       noise_normal_angular_velocity noise_uniform_position
       noise_uniform_quaternion noise_uniform_linear_velocity
       noise_uniform_angular_velocity enable_odometry_map odometry_map
-      image_scale *inertia *origin">
+      image_scale publish_pose:=true publish_pose_with_covariance:=true
+      publish_position:=true publish_transform:=true *inertia *origin">
     <!-- odometry link -->
     <link name="${namespace}/odometry_sensor${odometry_sensor_suffix}_link">
       <inertial>
@@ -386,6 +387,10 @@
         <measurementDivisor>${measurement_divisor}</measurementDivisor> <!-- only every (seq % measurementDivisor) == 0 measurement is published [int] -->
         <measurementDelay>${measurement_delay}</measurementDelay> <!-- time that measurement gets held back before it's published in [simulation cycles (int)] -->
         <unknownDelay>${unknown_delay}</unknownDelay> <!-- additional delay, that just gets added to the timestamp [s] -->
+        <publishPose>${publish_pose}</publishPose>
+        <publishPoseWithCovariance>${publish_pose_with_covariance}</publishPoseWithCovariance>
+        <publishPosition>${publish_position}</publishPosition>
+        <publishTransform>${publish_transform}</publishTransform>
         <noiseNormalPosition>${noise_normal_position}</noiseNormalPosition> <!-- standard deviation of additive white gaussian noise [m] -->
         <noiseNormalQuaternion>${noise_normal_quaternion}</noiseNormalQuaternion> <!-- standard deviation white gaussian noise [rad]: q_m = q*quaternionFromSmallAngleApproximation(noiseNormalQ) -->
         <noiseNormalLinearVelocity>${noise_normal_linear_velocity}</noiseNormalLinearVelocity> <!-- standard deviation of additive white gaussian noise [m/s] -->

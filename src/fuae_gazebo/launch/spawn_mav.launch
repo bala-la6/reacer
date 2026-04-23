@@ -16,6 +16,9 @@
   <arg name="log_file" default="$(arg mav_name)"/>
   <arg name="wait_to_record_bag" default="false"/>
   <arg name="enable_mavlink_interface" default="false"/>
+  <arg name="enable_controller" default="true"/>
+  <arg name="enable_imu" default="true"/>
+  <arg name="enable_camera" default="true"/>
   <arg name="odometry_topic" default="odometry_sensor1/odometry"/>
   
   <!-- send the robot XML to param server -->
@@ -24,6 +27,9 @@
     enable_logging:=$(arg enable_logging)
     enable_ground_truth:=$(arg enable_ground_truth)
     enable_mavlink_interface:=$(arg enable_mavlink_interface)
+    enable_controller:=$(arg enable_controller)
+    enable_imu:=$(arg enable_imu)
+    enable_camera:=$(arg enable_camera)
     log_file:=$(arg log_file)
     wait_to_record_bag:=$(arg wait_to_record_bag)
     mav_name:=$(arg mav_name)

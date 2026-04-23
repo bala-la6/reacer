@@ -81,6 +81,10 @@ class GazeboOdometryPlugin : public ModelPlugin {
         measurement_delay_(kDefaultMeasurementDelay),
         measurement_divisor_(kDefaultMeasurementDivisor),
         unknown_delay_(kDefaultUnknownDelay),
+        publish_pose_(true),
+        publish_pose_with_covariance_(true),
+        publish_position_(true),
+        publish_transform_(true),
         gazebo_sequence_(kDefaultGazeboSequence),
         odometry_sequence_(kDefaultOdometrySequence),
         covariance_image_scale_(kDefaultCovarianceImageScale),
@@ -136,6 +140,10 @@ class GazeboOdometryPlugin : public ModelPlugin {
   int gazebo_sequence_;
   int odometry_sequence_;
   double unknown_delay_;
+  bool publish_pose_;
+  bool publish_pose_with_covariance_;
+  bool publish_position_;
+  bool publish_transform_;
   double covariance_image_scale_;
   cv::Mat covariance_image_;
 

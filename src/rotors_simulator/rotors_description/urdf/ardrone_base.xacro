@@ -1,12 +1,16 @@
 <?xml version="1.0"?>
 
 <robot name="ardrone" xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:arg name="enable_controller" default="true"/>
+  <xacro:arg name="enable_imu" default="true"/>
   <xacro:include filename="$(find rotors_description)/urdf/component_snippets.xacro" />
   <!-- Instantiate ardrone "mechanics" -->
   <xacro:include filename="$(find rotors_description)/urdf/ardrone.xacro" />
 
   <!-- Instantiate a controller. -->
-  <xacro:controller_plugin_macro namespace="${namespace}" imu_sub_topic="imu" />
+  <xacro:if value="$(arg enable_controller)">
+    <xacro:controller_plugin_macro namespace="${namespace}" imu_sub_topic="imu" />
+  </xacro:if>
 
   <xacro:if value="$(arg enable_mavlink_interface)">
     <!-- Instantiate mavlink telemetry interface. -->
@@ -14,7 +18,9 @@
   </xacro:if>
 
   <!-- Mount an ADIS16448 IMU. -->
-  <xacro:default_imu namespace="${namespace}" parent_link="${namespace}/base_link" />
+  <xacro:if value="$(arg enable_imu)">
+    <xacro:default_imu namespace="${namespace}" parent_link="${namespace}/base_link" />
+  </xacro:if>
 
   <xacro:if value="$(arg enable_ground_truth)">
     <xacro:ground_truth_imu_and_odometry namespace="${namespace}" parent_link="${namespace}/base_link" />
