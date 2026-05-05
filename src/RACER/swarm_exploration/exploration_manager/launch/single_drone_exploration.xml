@@ -1,0 +1,84 @@
+<launch>
+    <arg name="drone_id" default="1"/>
+    <arg name="drone_num" default="1"/> <!-- to determine salesman number, etc -->
+    <arg name="init_x" default="0"/>
+    <arg name="init_y" default="0"/>
+    <arg name="init_z" default="0"/> 
+    <arg name="map_size_x" default="22"/>
+    <arg name="map_size_y" default="22"/>
+    <arg name="map_size_z" default="3.5"/>
+    <arg name="odom_prefix" default="odom"/>
+    <arg name="simulation" default="false"/>
+    <arg name="odometry_topic" default="$(arg odom_prefix)_$(arg drone_id)"/>
+    <!-- <arg name="odometry_topic" default="/pcl_render_node/odom_$(arg drone_id)"/> -->
+    <arg name="sensor_pose_topic" value="/pcl_render_node/sensor_pose_$(arg drone_id)"/> 
+    <!--<arg name="sensor_pose_topic" value="/uav_$(arg drone_id)/odometry_sensor1/pose"/>-->
+    <arg name="depth_topic" default="/pcl_render_node/depth_$(arg drone_id)"/> 
+    <arg name="cx" default="324.0879821777344"/>
+    <arg name="cy" default="239.10362243652344"/>
+    <arg name="fx" default="385.69793701171875"/>
+    <arg name="fy" default="385.69793701171875"/>
+    <arg name="mav_name" default="ardrone"/>
+    <arg name="enable_camera" default="true"/>
+    <env name="GAZEBO_MODEL_PATH" value="$(optenv GAZEBO_MODEL_PATH):$(find rotors_gazebo)/models"/>
+    <env name="GAZEBO_RESOURCE_PATH" value="$(optenv GAZEBO_RESOURCE_PATH):$(find rotors_gazebo)/models"/>
+  <!-- main algorithm params -->
+  <!--
+    <env name="GAZEBO_PLUGIN_PATH" value="/home/fu/reacer_ws/devel/lib:/home/fu/catkin_ws/devel/lib:${GAZEBO_PLUGIN_PATH}"/>
+    <env name="LD_LIBRARY_PATH" value="/home/fu/reacer_ws/devel/lib:/home/fu/catkin_ws/devel/lib:${LD_LIBRARY_PATH}"/>
+ -->
+
+  <!-- use simulator 
+  <include file="$(find exploration_manager)/launch/simulator_light.xml" if="$(arg simulation)">
+    <arg name="drone_id" value="$(arg drone_id)"/>
+    <arg name="drone_num" value="$(arg drone_num)"/>
+    <arg name="init_x"   value="$(arg init_x)"/>
+    <arg name="init_y"   value="$(arg init_y)"/>
+    <arg name="init_z"   value="$(arg init_z)"/> 
+    <arg name="map_size_x" value="$(arg map_size_x)"/>
+    <arg name="map_size_y" value="$(arg map_size_y)"/>
+    <arg name="map_size_z" value="$(arg map_size_z)"/>
+    <arg name="odometry_topic" value="$(arg odom_prefix)_$(arg drone_id)" />
+  </include>
+  -->
+<group ns="uav_$(arg drone_id)">
+ <include file="$(find fuae_gazebo)/launch/spawn_mav.launch" if="$(arg simulation)">
+   <arg name="mav_name" default="ardrone"/>
+   <arg name="odometry_topic" value="$(arg odometry_topic)"/>
+   <arg name="namespace" value="uav_$(arg drone_id)"/>
+   <arg name="model" value="$(find fuae_gazebo)/urdf/bounce_mav.gazebo"/>
+   <arg name="x" value="$(arg init_x)"/>
+   <arg name="y" value="$(arg init_y)"/>
+   <arg name="z" value="$(arg init_z)"/>
+   <arg name="roll" value="0.0"/>
+   <arg name="pitch" value="0.0"/>
+   <arg name="yaw" value="0.0"/>
+   <arg name="enable_ground_truth" value="false"/>
+   <arg name="enable_controller" value="true"/>
+   <arg name="enable_imu" value="true"/>
+  <arg name="enable_camera" value="$(arg enable_camera)"/>
+ </include>
+ 
+<node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher" output="log"/>
+<!--
+<node name="joint_state_publisher" pkg="joint_state_publisher" type="joint_state_publisher" output="log"/>
+-->
+</group>
+
+<!--
+<node pkg="sensor_pose_trans" type="sensor_pose_trans_node" name="sensor_pose_trans_$(arg drone_id)" output="log">
+  <param name="estimation_rate" value="30.0"/>
+ 
+  <remap from="odometry" to="/uav_$(arg drone_id)$(arg odom_prefix)_$(arg drone_id)"/>
+  <remap from="sensor_pose" to="$(arg sensor_pose_topic)"/>
+</node>
+-->
+
+
+
+  <!-- lcm communication -->
+  <!-- <include file="$(find inf_uwb_ros)/launch/uwb_node_sim.launch" if="$(arg simulation)">
+    <arg name="self_id" value="$(arg drone_id)"/>
+  </include> -->
+
+</launch>

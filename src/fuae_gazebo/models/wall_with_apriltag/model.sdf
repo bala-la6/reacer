@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!-- Static wall: +Y is "out" from the wall bulk; AprilTag faces +Y (into the room on +Y side). -->
+<sdf version="1.7">
+  <model name="wall_with_apriltag">
+    <static>true</static>
+    <link name="link">
+      <pose>0 0 0 0 0 0</pose>
+      <!-- Wall body: 5 m (X) x 0.15 m (Y) x 2.5 m (Z); center at z=1.25 so it sits on ground -->
+      <collision name="wall_collision">
+        <pose>0 0 1.25 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>5 0.15 2.5</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="wall_visual">
+        <pose>0 0 1.25 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>5 0.15 2.5</size>
+          </box>
+        </geometry>
+        <material>
+          <script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/Wood</name>
+          </script>
+          <ambient>1 1 1 1</ambient>
+        </material>
+      </visual>
+      <!-- Thin tag on +Y face; half-thickness 0.005 placed just outside y=+0.075 -->
+      <visual name="apriltag_visual">
+        <pose>0 0.081 1.15 0 1.57 0</pose>
+        <geometry>
+          <box>
+            <size>0.6 0.6 0.01</size>
+          </box>
+        </geometry>
+        <material>
+          <script>
+            <uri>model://apriltag/materials/scripts</uri>
+            <uri>model://apriltag/materials/textures</uri>
+            <name>apriltag/Diffuse0</name>
+          </script>
+        </material>
+      </visual>
+      <self_collide>0</self_collide>
+    </link>
+  </model>
+</sdf>

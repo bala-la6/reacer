@@ -1,0 +1,17 @@
+<launch>
+  <!-- Force local-only transport to avoid multicast network warnings. -->
+  <env name="ROS_MASTER_URI" value="http://127.0.0.1:11311"/>
+  <env name="ROS_IP" value="127.0.0.1"/>
+  <env name="ROS_HOSTNAME" value="127.0.0.1"/>
+  <env name="GAZEBO_IP" value="127.0.0.1"/>
+  <env name="GAZEBO_MASTER_URI" value="http://127.0.0.1:11345"/>
+  <env name="IGN_IP" value="127.0.0.1"/>
+
+  <arg name="world_name" default="$(find fuae_gazebo)/worlds/MAP7.world" />
+  <include file="$(find exploration_manager)/launch/env_simulator.xml">
+      <arg name="world_name" value="$(arg world_name)"  />
+  </include>
+<!--
+  <node pkg="gazebo_map_generator" name="random_obstacle" type="random_obstacle" output="log" />
+-->
+</launch>

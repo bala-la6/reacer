@@ -1,0 +1,113 @@
+<launch>
+  <arg name="drone_num" default="3"/>
+  <arg name="fx" default="462.0"/>
+  <arg name="fy" default="462.0"/>
+  <arg name="cx" default="320.0"/>
+  <arg name="cy" default="240.0"/>
+  <arg name="tag_size" default="0.6"/>
+  <arg name="process_hz" default="10.0"/>
+  <!-- RViz Marker SPHERE_LIST diameter scale for apriltag detections (red spheres). -->
+  <arg name="marker_scale" default="0.38"/>
+  <arg name="det_min_dist" default="0.0"/>
+  <!-- Far tags: PnP / projection unstable → tighter gates (raise det_max_dist only if you need edge tags). -->
+  <arg name="det_max_dist" default="8"/>
+  <arg name="det_max_view_angle_deg" default="80.0"/>
+  <arg name="det_max_reproj_error_px" default="8.0"/>
+  <arg name="aruco_family" default="DICT_4X4_250"/>
+  <!-- true: print why markers were dropped (distance / view angle / reproj / odom sync / behind camera). -->
+  <arg name="debug_gate_rejections" default="false"/>
+  <arg name="log_csv_enable" default="true"/>
+  <arg name="log_csv_path" default="/tmp/apriltag_detections.csv"/>
+  <arg name="tag_gt_json" default="$(find exploration_manager)/config/map4_apriltag_gt.json"/>
+  <!-- LiDAR to camera shared airframes; pooled CSV fit via optimize_lidar2cam_extrinsics.py (do not use node substring filter). -->
+  <arg name="lidar_to_camera_translation" default="[0.049379262, 0.052069217, 0.75936395]"/>
+  <arg name="lidar_to_camera_quat_wxyz" default="[-0.499490842462, -0.499604388337, 0.500474735664, -0.500429208194]"/>
+  <arg name="world_bias_xyz_1" default="[0.0, 0.0, 0.0]"/>
+  <arg name="world_bias_xyz_3" default="[0.0, 0.0, 0.0]"/>
+  <!-- Affine pre_corr to gt: all /tmp/apriltag_detections*.csv (10 files, n=1754) RMSE ~0.34 m; z row 1.2 MAP4. -->
+  <arg name="world_correction_matrix_4x4_1" default="[0.9944914231170153, -0.03845666379227929, 0.4175167566497015, -0.5267949961027303, -0.01403969180201989, 0.9708184927246578, -0.5795692930230361, 0.7288653064278425, 0.0, 0.0, 0.0, 1.2, 0.0, 0.0, 0.0, 1.0]"/>
+
+  <group if="$(eval arg('drone_num') >= 1)">
+    <node pkg="exploration_manager" type="apriltag_point_detector.py" name="apriltag_detector_1" output="screen">
+      <param name="image_topic" value="/uav_1/color/image_raw"/>
+      <param name="odom_topic" value="/uav_1/state_ukf/odom_1"/>
+      <param name="marker_topic" value="/apriltag/detections_1"/>
+      <param name="fx" value="$(arg fx)"/>
+      <param name="fy" value="$(arg fy)"/>
+      <param name="cx" value="$(arg cx)"/>
+      <param name="cy" value="$(arg cy)"/>
+      <param name="tag_size" value="$(arg tag_size)"/>
+      <param name="process_hz" value="$(arg process_hz)"/>
+      <param name="marker_scale" value="$(arg marker_scale)"/>
+      <param name="det_min_dist" value="$(arg det_min_dist)"/>
+      <param name="det_max_dist" value="$(arg det_max_dist)"/>
+      <param name="det_max_view_angle_deg" value="$(arg det_max_view_angle_deg)"/>
+      <param name="det_max_reproj_error_px" value="$(arg det_max_reproj_error_px)"/>
+      <param name="aruco_family" value="$(arg aruco_family)"/>
+      <param name="debug_gate_rejections" value="$(arg debug_gate_rejections)"/>
+      <param name="log_csv_enable" value="$(arg log_csv_enable)"/>
+      <param name="log_csv_path" value="$(arg log_csv_path)"/>
+      <param name="tag_gt_json" value="$(arg tag_gt_json)"/>
+      <param name="lidar_to_camera_translation" value="$(arg lidar_to_camera_translation)"/>
+      <param name="lidar_to_camera_quat_wxyz" value="$(arg lidar_to_camera_quat_wxyz)"/>
+      <param name="world_bias_xyz" value="$(arg world_bias_xyz_1)"/>
+      <param name="world_correction_matrix_4x4" value="$(arg world_correction_matrix_4x4_1)"/>
+    </node>
+  </group>
+
+  <group if="$(eval arg('drone_num') >= 2)">
+    <node pkg="exploration_manager" type="apriltag_point_detector.py" name="apriltag_detector_2" output="screen">
+      <param name="image_topic" value="/uav_2/color/image_raw"/>
+      <param name="odom_topic" value="/uav_2/state_ukf/odom_2"/>
+      <param name="marker_topic" value="/apriltag/detections_2"/>
+      <param name="fx" value="$(arg fx)"/>
+      <param name="fy" value="$(arg fy)"/>
+      <param name="cx" value="$(arg cx)"/>
+      <param name="cy" value="$(arg cy)"/>
+      <param name="tag_size" value="$(arg tag_size)"/>
+      <param name="process_hz" value="$(arg process_hz)"/>
+      <param name="marker_scale" value="$(arg marker_scale)"/>
+      <param name="det_min_dist" value="$(arg det_min_dist)"/>
+      <param name="det_max_dist" value="$(arg det_max_dist)"/>
+      <param name="det_max_view_angle_deg" value="$(arg det_max_view_angle_deg)"/>
+      <param name="det_max_reproj_error_px" value="$(arg det_max_reproj_error_px)"/>
+      <param name="aruco_family" value="$(arg aruco_family)"/>
+      <param name="debug_gate_rejections" value="$(arg debug_gate_rejections)"/>
+      <param name="log_csv_enable" value="$(arg log_csv_enable)"/>
+      <param name="log_csv_path" value="$(arg log_csv_path)"/>
+      <param name="tag_gt_json" value="$(arg tag_gt_json)"/>
+      <param name="lidar_to_camera_translation" value="$(arg lidar_to_camera_translation)"/>
+      <param name="lidar_to_camera_quat_wxyz" value="$(arg lidar_to_camera_quat_wxyz)"/>
+      <param name="world_bias_xyz" value="$(arg world_bias_xyz_1)"/>
+      <param name="world_correction_matrix_4x4" value="$(arg world_correction_matrix_4x4_1)"/>
+    </node>
+  </group>
+
+  <group if="$(eval arg('drone_num') >= 3)">
+    <node pkg="exploration_manager" type="apriltag_point_detector.py" name="apriltag_detector_3" output="screen">
+      <param name="image_topic" value="/uav_3/color/image_raw"/>
+      <param name="odom_topic" value="/uav_3/state_ukf/odom_3"/>
+      <param name="marker_topic" value="/apriltag/detections_3"/>
+      <param name="fx" value="$(arg fx)"/>
+      <param name="fy" value="$(arg fy)"/>
+      <param name="cx" value="$(arg cx)"/>
+      <param name="cy" value="$(arg cy)"/>
+      <param name="tag_size" value="$(arg tag_size)"/>
+      <param name="process_hz" value="$(arg process_hz)"/>
+      <param name="marker_scale" value="$(arg marker_scale)"/>
+      <param name="det_min_dist" value="$(arg det_min_dist)"/>
+      <param name="det_max_dist" value="$(arg det_max_dist)"/>
+      <param name="det_max_view_angle_deg" value="$(arg det_max_view_angle_deg)"/>
+      <param name="det_max_reproj_error_px" value="$(arg det_max_reproj_error_px)"/>
+      <param name="aruco_family" value="$(arg aruco_family)"/>
+      <param name="debug_gate_rejections" value="$(arg debug_gate_rejections)"/>
+      <param name="log_csv_enable" value="$(arg log_csv_enable)"/>
+      <param name="log_csv_path" value="$(arg log_csv_path)"/>
+      <param name="tag_gt_json" value="$(arg tag_gt_json)"/>
+      <param name="lidar_to_camera_translation" value="$(arg lidar_to_camera_translation)"/>
+      <param name="lidar_to_camera_quat_wxyz" value="$(arg lidar_to_camera_quat_wxyz)"/>
+      <param name="world_bias_xyz" value="$(arg world_bias_xyz_3)"/>
+      <param name="world_correction_matrix_4x4" value="$(arg world_correction_matrix_4x4_1)"/>
+    </node>
+  </group>
+</launch>

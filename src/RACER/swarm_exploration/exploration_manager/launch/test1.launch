@@ -1,0 +1,32 @@
+<launch>
+<arg name="drone_id" default="1"/>
+<arg name="drone_num" default="1"/>
+<!--  to determine salesman number, etc  -->
+<arg name="init_x" default="0"/>
+<arg name="init_y" default="0"/>
+<arg name="init_z" default="0"/>
+<arg name="map_size_x" default="22"/>
+<arg name="map_size_y" default="22"/>
+<arg name="map_size_z" default="3.5"/>
+<arg name="odom_prefix" default="odom"/>
+<arg name="simulation" default="true"/>
+<arg name="odometry_topic" default="$(arg odom_prefix)_$(arg drone_id)"/>
+<arg name="mav_name" default="ardrone"/>
+<env name="GAZEBO_MODEL_PATH" value="${GAZEBO_MODEL_PATH}:$(find rotors_gazebo)/models"/>
+<env name="GAZEBO_RESOURCE_PATH" value="${GAZEBO_RESOURCE_PATH}:$(find rotors_gazebo)/models"/>
+
+<include file="$(find fuae_gazebo)/launch/spawn_mav.launch" if="$(arg simulation)">
+<arg name="mav_name" default="ardrone"/>
+<arg name="odometry_topic" value="$(arg odometry_topic)"/>
+<arg name="namespace" default="uav_$(arg drone_id)"/>
+<arg name="enable_ground_truth" default="true"/>
+<arg name="model" value="$(find fuae_gazebo)/urdf/bounce_mav.gazebo"/>
+<arg name="x" value="$(arg init_x)"/>
+<arg name="y" value="$(arg init_y)"/>
+<arg name="z" value="$(arg init_z)"/>
+<arg name="roll" value="0.0"/>
+<arg name="pitch" value="0.0"/>
+<arg name="yaw" value="0.0"/>
+</include>
+
+</launch>
