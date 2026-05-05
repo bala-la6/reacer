@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!-- Plain MAP7 wall: length x 0.15 x 2.5 m, CeilingTiled + tan ambient (same as window segments). -->
+<sdf version="1.7">
+  <model name="map7_wall_2m">
+    <static>true</static>
+    <link name="link">
+      <collision name="collision">
+        <pose>0 0 1.25 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>2 0.15 2.5</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="visual">
+        <pose>0 0 1.25 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>2 0.15 2.5</size>
+          </box>
+        </geometry>
+        <material>
+          <script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/CeilingTiled</name>
+          </script>
+          <ambient>1 0.764706 0.305882 1</ambient>
+        </material>
+        <meta>
+          <layer>0</layer>
+        </meta>
+      </visual>
+      <self_collide>0</self_collide>
+    </link>
+  </model>
+</sdf>

@@ -128,7 +128,7 @@ void FastExplorationFSM::FSMCallback(const ros::TimerEvent& e) {
 
     case IDLE: {
       double check_interval = (ros::Time::now() - fd_->last_check_frontier_time_).toSec();
-      if (check_interval > 100.0) {
+      if (check_interval > 40.0) {
         // if (!expl_manager_->updateFrontierStruct(fd_->odom_pos_)) {
         ROS_WARN("Go back to (0,0,1)");
         // if (getId() == 1) {

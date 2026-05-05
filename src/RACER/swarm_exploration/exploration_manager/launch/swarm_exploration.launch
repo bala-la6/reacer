@@ -7,8 +7,8 @@
   <env name="IGN_IP" value="127.0.0.1"/>
 
   <!-- size of map, change the size in x, y, z according to your application -->
-  <arg name="map_size_x" value="22.0"/>
-  <arg name="map_size_y" value="12.0"/>
+  <arg name="map_size_x" value="28.0"/>
+  <arg name="map_size_y" value="20.0"/>
   <arg name="map_size_z" value="3.5"/>
 
   <!-- Global odom prefix -->

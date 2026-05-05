@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+  <model name="map7_wall_apriltag_0">
+    <static>true</static>
+    <link name="link">
+      <collision name="wall_collision">
+        <pose>0 0 1.25 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>1.6 0.15 2.5</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="wall_visual">
+        <pose>0 0 1.25 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>1.6 0.15 2.5</size>
+          </box>
+        </geometry>
+        <material>
+          <script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/CeilingTiled</name>
+          </script>
+          <ambient>1 0.764706 0.305882 1</ambient>
+        </material>
+        <meta>
+          <layer>0</layer>
+        </meta>
+      </visual>
+      <collision name="tag_collision">
+        <pose>0 0.08 1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.6 0.01 0.6</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="apriltag_visual">
+        <pose>0 0.08 1.2 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.6 0.01 0.6</size>
+          </box>
+        </geometry>
+        <material>
+          <script>
+            <uri>model://apriltag/materials/scripts</uri>
+            <uri>model://apriltag/materials/textures</uri>
+            <name>apriltag/Diffuse0</name>
+          </script>
+        </material>
+      </visual>
+      <self_collide>0</self_collide>
+    </link>
+  </model>
+</sdf>
