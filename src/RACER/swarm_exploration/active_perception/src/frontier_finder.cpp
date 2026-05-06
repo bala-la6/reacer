@@ -19,13 +19,14 @@
 #include <pcl/filters/voxel_grid.h>
 
 #include <Eigen/Eigenvalues>
+#include <algorithm>
+#include <cmath>
 
 namespace fast_planner {
 FrontierFinder::FrontierFinder(const EDTEnvironment::Ptr& edt, ros::NodeHandle& nh) {
   this->edt_env_ = edt;
   int voxel_num = edt->sdf_map_->getVoxelNum();
-  frontier_flag_ = vector<char>(voxel_num, 0);
-  fill(frontier_flag_.begin(), frontier_flag_.end(), 0);
+  frontier_flag_ = vector<uint8_t>(voxel_num, 0);
 
   nh.param("frontier/cluster_min", cluster_min_, -1);
   nh.param("frontier/cluster_size_xy", cluster_size_xy_, -1.0);
@@ -35,11 +36,15 @@ FrontierFinder::FrontierFinder(const EDTEnvironment::Ptr& edt, ros::NodeHandle& 
   nh.param("frontier/candidate_dphi", candidate_dphi_, -1.0);
   nh.param("frontier/candidate_rmax", candidate_rmax_, -1.0);
   nh.param("frontier/candidate_rmin", candidate_rmin_, -1.0);
+  nh.param("frontier/type_b_candidate_rmin", type_b_candidate_rmin_, -1.0);
+  nh.param("frontier/type_b_candidate_rmax", type_b_candidate_rmax_, -1.0);
   nh.param("frontier/candidate_rnum", candidate_rnum_, -1);
   nh.param("frontier/down_sample", down_sample_, -1);
   nh.param("frontier/min_visib_num", min_visib_num_, -1);
   nh.param("frontier/min_view_finish_fraction", min_view_finish_fraction_, -1.0);
   nh.param("frontier/min_view_axis_cos", min_view_axis_cos_, -1.0);
+  nh.param("frontier/type_b_min_visib_num", type_b_min_visib_num_, -1);
+  nh.param("frontier/type_b_min_view_axis_cos", type_b_min_view_axis_cos_, -10.0);
 
   raycaster_.reset(new RayCaster);
   resolution_ = edt_env_->sdf_map_->getResolution();
@@ -122,63 +127,95 @@ void FrontierFinder::searchFrontiers() {
     edt_env_->sdf_map_->posToIndex(search_maxs[i], max_ids[i]);
   }
 
+  // Type B first (UnderObsSurface), else Type A (UnknownAdj).
   for (int i = 0; i < min_ids.size(); ++i) {
-    auto min_id = min_ids[i];
-    auto max_id = max_ids[i];
+    const auto& min_id = min_ids[i];
+    const auto& max_id = max_ids[i];
 
     for (int z = min_id(2); z <= max_id(2); ++z)
       for (int x = min_id(0); x <= max_id(0); ++x)
         for (int y = min_id(1); y <= max_id(1); ++y) {
-          // Scanning the updated region to find seeds of frontiers
-          Eigen::Vector3i cur(x, y, z);
-          if (frontier_flag_[toadr(cur)] == 0 && knownfree(cur) && isNeighborUnknown(cur)) {
-            // Expand from the seed cell to find a complete frontier cluster
-            expandFrontier(cur);
-          }
+          const Eigen::Vector3i cur(x, y, z);
+          if (frontier_flag_[toadr(cur)] != 0) continue;
+          if (!knownfree(cur)) continue;
+          if (cellQualifiesTypeB(cur))
+            expandFrontier(cur, FrontierKind::UnderObsSurface);
+          else if (neighborHasTrueUnknown(cur))
+            expandFrontier(cur, FrontierKind::UnknownAdj);
         }
   }
 
   splitLargeFrontiers(tmp_frontiers_);
 }
 
-void FrontierFinder::expandFrontier(
-    const Eigen::Vector3i& first /* , const int& depth, const int& parent_id */) {
+bool FrontierFinder::neighborHasTrueUnknown(const Eigen::Vector3i& voxel) {
+  for (auto nbr : sixNeighbors(voxel)) {
+    if (!edt_env_->sdf_map_->isInMap(nbr)) continue;
+    if (edt_env_->sdf_map_->getOccupancy(nbr) == SDFMap::UNKNOWN) return true;
+  }
+  return false;
+}
 
-  // Data for clustering
+bool FrontierFinder::cellQualifiesTypeB(const Eigen::Vector3i& voxel) {
+  if (edt_env_->sdf_map_->getOccupancy(voxel) != SDFMap::FREE) return false;
+  for (auto nbr : sixNeighbors(voxel)) {
+    if (!edt_env_->sdf_map_->isInMap(nbr)) continue;
+    if (edt_env_->sdf_map_->getOccupancy(nbr) == SDFMap::OCCUPIED &&
+        edt_env_->sdf_map_->isUnderObservedOccupiedForFrontier(nbr))
+      return true;
+  }
+  return false;
+}
+
+void FrontierFinder::expandFrontier(const Eigen::Vector3i& first, const FrontierKind kind) {
+  auto qualifies = [&](const Eigen::Vector3i& cell) {
+    if (edt_env_->sdf_map_->getOccupancy(cell) != SDFMap::FREE) return false;
+    if (kind == FrontierKind::UnknownAdj) return neighborHasTrueUnknown(cell);
+    return cellQualifiesTypeB(cell);
+  };
+
+  const uint8_t mark = (kind == FrontierKind::UnknownAdj) ? 1 : 2;
+
   queue<Eigen::Vector3i> cell_queue;
   vector<Eigen::Vector3d> expanded;
   Vector3d pos;
 
+  if (!qualifies(first)) return;
+
   edt_env_->sdf_map_->indexToPos(first, pos);
   expanded.push_back(pos);
   cell_queue.push(first);
-  frontier_flag_[toadr(first)] = 1;
+  frontier_flag_[toadr(first)] = mark;
 
-  // Search frontier cluster based on region growing (distance clustering)
   while (!cell_queue.empty()) {
     auto cur = cell_queue.front();
     cell_queue.pop();
     auto nbrs = allNeighbors(cur);
     for (auto nbr : nbrs) {
-      // Qualified cell should be inside bounding box and frontier cell not clustered
       int adr = toadr(nbr);
-      if (frontier_flag_[adr] == 1 || !edt_env_->sdf_map_->isInBox(nbr) ||
-          !(knownfree(nbr) && isNeighborUnknown(nbr)))
+      if (frontier_flag_[adr] != 0 || !edt_env_->sdf_map_->isInBox(nbr) || !qualifies(nbr))
         continue;
 
       edt_env_->sdf_map_->indexToPos(nbr, pos);
-      if (pos[2] < 0.2) continue;  // Remove noise close to ground
+      if (pos[2] < 0.2) continue;
       expanded.push_back(pos);
       cell_queue.push(nbr);
-      frontier_flag_[adr] = 1;
+      frontier_flag_[adr] = mark;
     }
   }
+
   if (expanded.size() > cluster_min_) {
-    // Compute detailed info
     Frontier frontier;
     frontier.cells_ = expanded;
+    frontier.kind_ = kind;
     computeFrontierInfo(frontier);
     tmp_frontiers_.push_back(frontier);
+  } else {
+    for (auto& p : expanded) {
+      Eigen::Vector3i idx;
+      edt_env_->sdf_map_->posToIndex(p, idx);
+      frontier_flag_[toadr(idx)] = 0;
+    }
   }
 }
 
@@ -244,6 +281,8 @@ bool FrontierFinder::splitHorizontally(const Frontier& frontier, list<Frontier>&
   }
   computeFrontierInfo(ftr1);
   computeFrontierInfo(ftr2);
+  ftr1.kind_ = frontier.kind_;
+  ftr2.kind_ = frontier.kind_;
 
   // Recursive call to split frontier that is still too large
   list<Frontier> splits2;
@@ -357,6 +396,7 @@ void FrontierFinder::mergeFrontiers(Frontier& ftr1, const Frontier& ftr2) {
 }
 
 bool FrontierFinder::canBeMerged(const Frontier& ftr1, const Frontier& ftr2) {
+  if (ftr1.kind_ != ftr2.kind_) return false;
   Vector3d merged_avg =
       (ftr1.average_ * double(ftr1.cells_.size()) + ftr2.average_ * double(ftr2.cells_.size())) /
       (double(ftr1.cells_.size() + ftr2.cells_.size()));
@@ -397,7 +437,11 @@ bool FrontierFinder::isFrontierChanged(const Frontier& ft) {
   for (auto cell : ft.cells_) {
     Eigen::Vector3i idx;
     edt_env_->sdf_map_->posToIndex(cell, idx);
-    if (!(knownfree(idx) && isNeighborUnknown(idx))) return true;
+    if (ft.kind_ == FrontierKind::UnknownAdj) {
+      if (!(knownfree(idx) && neighborHasTrueUnknown(idx))) return true;
+    } else {
+      if (!(knownfree(idx) && cellQualifiesTypeB(idx))) return true;
+    }
   }
   return false;
 }
@@ -433,7 +477,7 @@ void FrontierFinder::computeFrontiersToVisit() {
       list<Frontier>::iterator inserted = frontiers_.insert(frontiers_.end(), tmp_ftr);
       // Sort the viewpoints by coverage fraction, best view in front
       sort(inserted->viewpoints_.begin(), inserted->viewpoints_.end(),
-          [](const Viewpoint& v1, const Viewpoint& v2) { return v1.visib_num_ > v2.visib_num_; });
+          [](const Viewpoint& v1, const Viewpoint& v2) { return v1.sort_score_ > v2.sort_score_; });
       if (first_new_ftr_ == frontiers_.end()) first_new_ftr_ = inserted;
     } else {
       // Find no viewpoint, move cluster to dormant list
@@ -446,9 +490,15 @@ void FrontierFinder::computeFrontiersToVisit() {
   for (auto& ft : frontiers_) {
     ft.id_ = idx++;
   }
-  // std::cout << "\nnew num: " << new_num << ", new dormant: " << new_dormant_num << std::endl;
-  std::cout << "Frontier num: " << frontiers_.size() << ", " << dormant_frontiers_.size()
-            << std::endl;
+  int n_unk = 0, n_surf = 0;
+  for (const auto& ft : frontiers_) {
+    if (ft.kind_ == FrontierKind::UnknownAdj)
+      ++n_unk;
+    else
+      ++n_surf;
+  }
+  ROS_INFO("Frontiers: total=%zu (unknown_adj=%d, underobs_surface=%d), dormant=%zu, new=%d",
+      frontiers_.size(), n_unk, n_surf, dormant_frontiers_.size(), new_num);
 }
 
 void FrontierFinder::getTopViewpointsInfo(const Vector3d& cur_pos, vector<Eigen::Vector3d>& points,
@@ -469,11 +519,16 @@ void FrontierFinder::getTopViewpointsInfo(const Vector3d& cur_pos, vector<Eigen:
       break;
     }
     if (no_view) {
-      // All viewpoints are very close, just use the first one (with highest coverage).
-      auto view = frontier.viewpoints_.front();
-      points.push_back(view.pos_);
-      yaws.push_back(view.yaw_);
-      averages.push_back(frontier.average_);
+      if (frontier.viewpoints_.empty()) {
+        points.push_back(frontier.average_);
+        yaws.push_back(0.0);
+        averages.push_back(frontier.average_);
+      } else {
+        auto view = frontier.viewpoints_.front();
+        points.push_back(view.pos_);
+        yaws.push_back(view.yaw_);
+        averages.push_back(frontier.average_);
+      }
     }
   }
 }
@@ -516,6 +571,12 @@ void FrontierFinder::getFrontiers(vector<vector<Eigen::Vector3d>>& clusters) {
   clusters.clear();
   for (auto frontier : frontiers_) clusters.push_back(frontier.cells_);
   // clusters.push_back(frontier.filtered_cells_);
+}
+
+void FrontierFinder::getFrontierKinds(vector<int>& kinds) {
+  kinds.clear();
+  for (const auto& frontier : frontiers_)
+    kinds.push_back(frontier.kind_ == FrontierKind::UnderObsSurface ? 1 : 0);
 }
 
 void FrontierFinder::getDormantFrontiers(vector<vector<Vector3d>>& clusters) {
@@ -791,8 +852,11 @@ int FrontierFinder::addFrontiers(const vector<pair<Eigen::Vector3d, double>>& vi
     Viewpoint view;
     view.pos_ = v.first;
     view.yaw_ = v.second;
+    view.visib_num_ = 0;
+    view.sort_score_ = 0.0;
 
     Frontier ftr;
+    ftr.kind_ = FrontierKind::UnknownAdj;
     ftr.viewpoints_.push_back(view);
 
     auto inserted = frontiers_.insert(frontiers_.end(), ftr);
@@ -807,6 +871,7 @@ int FrontierFinder::addFrontiers(const vector<pair<Eigen::Vector3d, double>>& vi
     std::cout << ftr.viewpoints_.size() << ", ";
   }
   std::cout << "" << std::endl;
+  return frontiers_.size();
 }
 
 void FrontierFinder::findViewpoints(
@@ -815,7 +880,9 @@ void FrontierFinder::findViewpoints(
       edt_env_->sdf_map_->getInflateOccupancy(sample) == 1 || isNearUnknown(sample))
     return;
 
-  double left_angle_, right_angle_, vertical_angle_, ray_length_;
+  const double ray_length = std::max(1e-3, percep_utils_->maxDist());
+  const double vertical_angle = std::max(1e-6, percep_utils_->topAngle());
+  const double right_cam_yaw = percep_utils_->rightAngle();
 
   // Central yaw is determined by frontier's average position and sample
   auto dir = ftr_avg - sample;
@@ -826,12 +893,13 @@ void FrontierFinder::findViewpoints(
   for (double phi_h = -M_PI_2; phi_h <= M_PI_2 + 1e-3; phi_h += M_PI / 18) {
     // Compute gain of one slice
     int gain = 0;
-    for (double phi_v = -vertical_angle_; phi_v <= vertical_angle_; phi_v += vertical_angle_ / 3) {
+    for (double phi_v = -vertical_angle; phi_v <= vertical_angle + 1e-9;
+         phi_v += vertical_angle / 3.0) {
       // Find endpoint of a ray
       Vector3d end;
-      end[0] = sample[0] + ray_length_ * cos(phi_v) * cos(hc + phi_h);
-      end[1] = sample[1] + ray_length_ * cos(phi_v) * sin(hc + phi_h);
-      end[2] = sample[2] + ray_length_ * sin(phi_v);
+      end[0] = sample[0] + ray_length * cos(phi_v) * cos(hc + phi_h);
+      end[1] = sample[1] + ray_length * cos(phi_v) * sin(hc + phi_h);
+      end[2] = sample[2] + ray_length * sin(phi_v);
 
       // Do raycasting to check info gain
       Vector3i idx;
@@ -851,7 +919,7 @@ void FrontierFinder::findViewpoints(
   vector<pair<double, int>> yaw_gains;
   for (int i = 0; i < 6; ++i)  // [-90,-10]-> [10,90], delta_yaw = 20, 6 groups
   {
-    double yaw = hc - M_PI_2 + M_PI / 9.0 * i + right_angle_;
+    double yaw = hc - M_PI_2 + M_PI / 9.0 * i + right_cam_yaw;
     int gain = 0;
     for (int j = 2 * i; j < 2 * i + 9; ++j)  // 80 degree hFOV, 9 slices
       gain += slice_gains[j];
@@ -864,9 +932,10 @@ void FrontierFinder::findViewpoints(
       [](const pair<double, int>& p1, const pair<double, int>& p2) {
         return p1.second > p2.second;
       });
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < 3 && i < static_cast<int>(yaw_gains.size()); ++i) {
     if (yaw_gains[i].second < min_visib_num_) break;
-    Viewpoint vp = { sample, yaw_gains[i].first, yaw_gains[i].second };
+    Viewpoint vp = { sample, yaw_gains[i].first, yaw_gains[i].second,
+        static_cast<double>(yaw_gains[i].second) };
     while (vp.yaw_ < -M_PI) vp.yaw_ += 2 * M_PI;
     while (vp.yaw_ > M_PI) vp.yaw_ -= 2 * M_PI;
     vps.push_back(vp);
@@ -875,39 +944,80 @@ void FrontierFinder::findViewpoints(
 
 // Sample viewpoints around frontier's average position, check coverage to the frontier cells
 void FrontierFinder::sampleViewpoints(Frontier& frontier) {
+  if (frontier.filtered_cells_.empty()) return;
 
-  // Evaluate sample viewpoints on circles, find ones that cover most cells
-  for (double rc = candidate_rmin_, dr = (candidate_rmax_ - candidate_rmin_) / candidate_rnum_;
-       rc <= candidate_rmax_ + 1e-3; rc += dr)
-    for (double phi = -M_PI; phi < M_PI; phi += candidate_dphi_) {
+  const double min_sample_sep = std::max(1e-4, 0.08 * resolution_);
+  const double min_sample_sep_sq = min_sample_sep * min_sample_sep;
+
+  const bool type_b = (frontier.kind_ == FrontierKind::UnderObsSurface);
+  const double rmin = type_b ? (type_b_candidate_rmin_ >= 0.0 ? type_b_candidate_rmin_ : candidate_rmin_)
+                              : candidate_rmin_;
+  const double rmax = type_b ? (type_b_candidate_rmax_ >= 0.0 ? type_b_candidate_rmax_ : candidate_rmax_)
+                              : candidate_rmax_;
+  const double dphi = candidate_dphi_;
+  const int rnum = std::max(1, candidate_rnum_);
+  const int vis_thresh = type_b ? (type_b_min_visib_num_ >= 0 ? type_b_min_visib_num_
+                                                       : std::max(1, min_visib_num_ / 2))
+                                 : min_visib_num_;
+
+  for (int si = 0; si <= rnum; ++si) {
+    double rc = rmin + (rmax - rmin) * double(si) / double(std::max(1, rnum));
+    for (double phi = -M_PI; phi < M_PI; phi += dphi) {
       const Vector3d sample_pos = frontier.average_ + rc * Vector3d(cos(phi), sin(phi), 0);
 
-      // Qualified viewpoint is in bounding box and in safe region
-      if (!edt_env_->sdf_map_->isInBox(sample_pos) ||
-          edt_env_->sdf_map_->getInflateOccupancy(sample_pos) == 1 || isNearUnknown(sample_pos))
+      if (!edt_env_->sdf_map_->isInBox(sample_pos)) {
         continue;
+      }
+      if (edt_env_->sdf_map_->getInflateOccupancy(sample_pos) == 1) {
+        continue;
+      }
+      if (isNearUnknown(sample_pos)) {
+        continue;
+      }
 
-      // Compute average yaw
       auto& cells = frontier.filtered_cells_;
-      Eigen::Vector3d ref_dir = (cells.front() - sample_pos).normalized();
-      double avg_yaw = 0.0;
-      for (int i = 1; i < cells.size(); ++i) {
-        Eigen::Vector3d dir = (cells[i] - sample_pos).normalized();
-        double yaw = acos(dir.dot(ref_dir));
+      bool too_close = false;
+      for (const auto& c : cells) {
+        if ((c - sample_pos).squaredNorm() < min_sample_sep_sq) {
+          too_close = true;
+          break;
+        }
+      }
+      if (too_close) {
+        continue;
+      }
+
+      const Eigen::Vector3d ref_vec = cells.front() - sample_pos;
+      const double ref_n = ref_vec.norm();
+      if (ref_n < min_sample_sep) {
+        continue;
+      }
+      const Eigen::Vector3d ref_dir = ref_vec / ref_n;
+
+      double yaw_sum = 0.0;
+      int yaw_cnt = 0;
+      for (int i = 1; i < static_cast<int>(cells.size()); ++i) {
+        const Eigen::Vector3d dvec = cells[i] - sample_pos;
+        const double dn = dvec.norm();
+        if (dn < min_sample_sep) continue;
+        const Eigen::Vector3d dir = dvec / dn;
+        const double cth = std::max(-1.0, std::min(1.0, dir.dot(ref_dir)));
+        double yaw = acos(cth);
         if (ref_dir.cross(dir)[2] < 0) yaw = -yaw;
-        avg_yaw += yaw;
+        yaw_sum += yaw;
+        ++yaw_cnt;
       }
-      avg_yaw = avg_yaw / cells.size() + atan2(ref_dir[1], ref_dir[0]);
+      double avg_yaw = atan2(ref_dir[1], ref_dir[0]);
+      if (yaw_cnt > 0) avg_yaw += yaw_sum / double(yaw_cnt);
       wrapYaw(avg_yaw);
-      // Compute the fraction of covered and visible cells
-      int visib_num = countVisibleCells(sample_pos, avg_yaw, cells);
-      if (visib_num > min_visib_num_) {
-        Viewpoint vp = { sample_pos, avg_yaw, visib_num };
+
+      auto scored = scoreViewpointCoverage(sample_pos, avg_yaw, cells, frontier.kind_);
+      if (scored.first > vis_thresh) {
+        Viewpoint vp = { sample_pos, avg_yaw, scored.first, scored.second };
         frontier.viewpoints_.push_back(vp);
-        // int gain = findMaxGainYaw(sample_pos, frontier, sample_yaw);
       }
-      // }
     }
+  }
 }
 
 bool FrontierFinder::isFrontierCovered() {
@@ -933,8 +1043,12 @@ bool FrontierFinder::isFrontierCovered() {
       for (auto cell : ftr.cells_) {
         Eigen::Vector3i idx;
         edt_env_->sdf_map_->posToIndex(cell, idx);
-        if (!(knownfree(idx) && isNeighborUnknown(idx)) && ++change_num >= change_thresh)
-          return true;
+        bool still_frontier = false;
+        if (ftr.kind_ == FrontierKind::UnknownAdj)
+          still_frontier = knownfree(idx) && neighborHasTrueUnknown(idx);
+        else
+          still_frontier = knownfree(idx) && cellQualifiesTypeB(idx);
+        if (!still_frontier && ++change_num >= change_thresh) return true;
       }
     }
     return false;
@@ -946,7 +1060,12 @@ bool FrontierFinder::isFrontierCovered() {
 }
 
 bool FrontierFinder::isNearUnknown(const Eigen::Vector3d& pos) {
-  const int vox_num = floor(min_candidate_clearance_ / resolution_);
+  return isNearUnknownScaled(pos, 1.0);
+}
+
+bool FrontierFinder::isNearUnknownScaled(const Eigen::Vector3d& pos, double clearance_scale) {
+  if (clearance_scale <= 0.0) return false;
+  const int vox_num = floor(clearance_scale * min_candidate_clearance_ / resolution_);
   for (int x = -vox_num; x <= vox_num; ++x)
     for (int y = -vox_num; y <= vox_num; ++y)
       for (int z = -1; z <= 1; ++z) {
@@ -954,36 +1073,50 @@ bool FrontierFinder::isNearUnknown(const Eigen::Vector3d& pos) {
         vox << pos[0] + x * resolution_, pos[1] + y * resolution_, pos[2] + z * resolution_;
         Eigen::Vector3i vid;
         edt_env_->sdf_map_->posToIndex(vox, vid);
-        if (edt_env_->sdf_map_->actsAsUnknownForFrontier(vid)) return true;
+        if (!edt_env_->sdf_map_->isInMap(vid)) continue;
+        // True UNKNOWN only (not under-observed OCC from actsAsUnknownForFrontier).
+        if (edt_env_->sdf_map_->getOccupancy(vid) == SDFMap::UNKNOWN) return true;
       }
   return false;
 }
 
-int FrontierFinder::countVisibleCells(
-    const Eigen::Vector3d& pos, const double& yaw, const vector<Eigen::Vector3d>& cluster) {
+std::pair<int, double> FrontierFinder::scoreViewpointCoverage(const Eigen::Vector3d& pos,
+    const double& yaw, const vector<Eigen::Vector3d>& cluster, FrontierKind kind) {
   percep_utils_->setPose(pos, yaw);
+  const bool type_b_rules = (kind == FrontierKind::UnderObsSurface);
+  const double axis_cos_thresh =
+      type_b_rules
+          ? (type_b_min_view_axis_cos_ > -9.0 ? type_b_min_view_axis_cos_
+                                              : std::max(0.0, min_view_axis_cos_ - 0.35))
+          : min_view_axis_cos_;
+
   int visib_num = 0;
   Eigen::Vector3i idx;
   for (auto cell : cluster) {
-    // Check if frontier cell is inside FOV
     if (!percep_utils_->insideFOV(cell)) continue;
-    if (min_view_axis_cos_ >= 0.0 &&
-        percep_utils_->viewAxisCosine(cell) < min_view_axis_cos_)
-      continue;
+    if (axis_cos_thresh >= 0.0 && percep_utils_->viewAxisCosine(cell) < axis_cos_thresh) continue;
 
-    // Check if frontier cell is visible (not occulded by obstacles)
     raycaster_->input(cell, pos);
     bool visib = true;
     while (raycaster_->nextId(idx)) {
-      if (edt_env_->sdf_map_->getInflateOccupancy(idx) == 1 ||
-          edt_env_->sdf_map_->getOccupancy(idx) == SDFMap::UNKNOWN) {
+      const int inflate = edt_env_->sdf_map_->getInflateOccupancy(idx);
+      const int occ_state = edt_env_->sdf_map_->getOccupancy(idx);
+      if (inflate == 1) {
+        // Type B: obstacle inflation marks FREE voxels near walls; treat as clear for LOS only when still FREE.
+        if (type_b_rules && occ_state == SDFMap::FREE)
+          continue;
+        visib = false;
+        break;
+      }
+      if (occ_state == SDFMap::UNKNOWN) {
         visib = false;
         break;
       }
     }
     if (visib) visib_num += 1;
   }
-  return visib_num;
+  const double sort_score = double(visib_num);
+  return { visib_num, sort_score };
 }
 
 void FrontierFinder::downsample(

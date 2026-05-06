@@ -7,6 +7,7 @@
 #include <visualization_msgs/Marker.h>
 
 #include <fstream>
+#include <algorithm>
 
 #include <Eigen/Dense>
 #include <cmath>
@@ -39,6 +40,7 @@ void MapROS::init() {
   node_.param("map_ros/show_occ_time", show_occ_time_, false);
   node_.param("map_ros/show_esdf_time", show_esdf_time_, false);
   node_.param("map_ros/show_all_map", show_all_map_, false);
+  node_.param("map_ros/publish_occupancy_all", publish_occupancy_all_, false);
   node_.param("map_ros/publish_local_map", publish_local_map_, false);
   node_.param("map_ros/publish_local_inflate_map", publish_local_inflate_map_, false);
   node_.param("map_ros/publish_update_range", publish_update_range_, false);
@@ -46,12 +48,12 @@ void MapROS::init() {
   node_.param("map_ros/publish_min_observed_dist", publish_min_observed_dist_, true);
   node_.param("map_ros/publish_unknown_map", publish_unknown_map_, false);
   node_.param("map_ros/publish_esdf_map", publish_esdf_map_, false);
-  /** Voxels with min_observed_dist below this are published (SDFMap init uses 20 m as "unset"). */
-  node_.param("map_ros/min_observed_vis_default_far", min_observed_vis_default_far_, 19.99);
   node_.param("map_ros/min_observed_vis_color_d_max", min_observed_vis_color_d_max_, 5.0);
   node_.param("map_ros/min_observed_vis_min_world_z", min_observed_vis_min_world_z_, 0.10);
   node_.param("map_ros/global_map_pub_period", global_map_pub_period_, 0.5);
   if (global_map_pub_period_ < 0.1) global_map_pub_period_ = 0.1;
+  node_.param("map_ros/unknown_map_ground_skip_layers", unknown_map_ground_skip_layers_, 1);
+  node_.param("map_ros/unknown_map_ceil_skip_layers", unknown_map_ceil_skip_layers_, 1);
   node_.param("map_ros/frame_id", frame_id_, string("world"));
 
   node_.param("map_ros/camera_lidar_fusion/fx", cl_fx_, 387.0);
@@ -124,21 +126,21 @@ void MapROS::visCallback(const ros::TimerEvent& e) {
   if (publish_min_observed_dist_) {
     publishMinObservedDistMap();
   }
-  if (show_all_map_) {
-    // Limit the frequency of all map
-    static double tpass = 0.0;
-    tpass += (e.current_real - e.last_real).toSec();
-    if (tpass > global_map_pub_period_) {
+  if (show_all_map_ || publish_occupancy_all_) {
+    static double tpass_occ_all = 0.0;
+    tpass_occ_all += (e.current_real - e.last_real).toSec();
+    if (tpass_occ_all > global_map_pub_period_) {
       publishMapAll();
-      tpass = 0.0;
+      tpass_occ_all = 0.0;
     }
-    if (publish_unknown_map_) {
-      static double tpass_unknown = 0.0;
-      tpass_unknown += (e.current_real - e.last_real).toSec();
-      if (tpass_unknown > global_map_pub_period_) {
-        publishUnknown();
-        tpass_unknown = 0.0;
-      }
+  }
+  // Independent of show_all_map_: unknown cloud when publish_unknown_map without full occ_all toggle.
+  if (publish_unknown_map_) {
+    static double tpass_unknown = 0.0;
+    tpass_unknown += (e.current_real - e.last_real).toSec();
+    if (tpass_unknown > global_map_pub_period_) {
+      publishUnknown();
+      tpass_unknown = 0.0;
     }
   }
 
@@ -459,7 +461,6 @@ void MapROS::publishMinObservedDistMap() {
         const int adr = map_->toAddress(Eigen::Vector3i(x, y, z));
         if (map_->md_->occupancy_buffer_[adr] <= map_->mp_->min_occupancy_log_) continue;
         const double d = map_->md_->min_observed_dist_[adr];
-        if (d >= min_observed_vis_default_far_) continue;
         Eigen::Vector3d pos;
         map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
         if (pos(2) < min_observed_vis_min_world_z_) continue;
@@ -546,25 +547,26 @@ void MapROS::publishMapLocal() {
 void MapROS::publishUnknown() {
   pcl::PointXYZ pt;
   pcl::PointCloud<pcl::PointXYZ> cloud;
-  Eigen::Vector3i min_idx, max_idx;
-  map_->posToIndex(map_->md_->all_min_, min_idx);
-  map_->posToIndex(map_->md_->all_max_, max_idx);
+  const double res = map_->getResolution();
+  const int skip_bot = std::max(0, unknown_map_ground_skip_layers_);
+  const double min_world_z = map_->mp_->ground_height_ + static_cast<double>(skip_bot) * res;
+  const int skip_top = std::max(0, unknown_map_ceil_skip_layers_);
+  const int z_max_excl = map_->mp_->box_max_(2) - skip_top;
 
-  map_->boundIndex(min_idx);
-  map_->boundIndex(max_idx);
-
-  for (int x = min_idx(0); x <= max_idx(0); ++x)
-    for (int y = min_idx(1); y <= max_idx(1); ++y)
-      for (int z = min_idx(2); z <= max_idx(2); ++z) {
-        if (map_->md_->occupancy_buffer_[map_->toAddress(x, y, z)] <
-            map_->mp_->clamp_min_log_ - 1e-3) {
-          Eigen::Vector3d pos;
-          map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
-          pt.x = pos(0);
-          pt.y = pos(1);
-          pt.z = pos(2);
-          cloud.push_back(pt);
-        }
+  // Same valid index range as SDFMap::isInBox: [box_min_, box_max_), minus top z layers
+  for (int x = map_->mp_->box_min_(0); x < map_->mp_->box_max_(0); ++x)
+    for (int y = map_->mp_->box_min_(1); y < map_->mp_->box_max_(1); ++y)
+      for (int z = map_->mp_->box_min_(2); z < z_max_excl; ++z) {
+        if (map_->md_->occupancy_buffer_[map_->toAddress(x, y, z)] >=
+            map_->mp_->clamp_min_log_ - 1e-3)
+          continue;
+        Eigen::Vector3d pos;
+        map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
+        if (pos[2] < min_world_z) continue;
+        pt.x = pos(0);
+        pt.y = pos(1);
+        pt.z = pos(2);
+        cloud.push_back(pt);
       }
   cloud.width = cloud.points.size();
   cloud.height = 1;

@@ -51,9 +51,11 @@ public:
   void boundBox(Eigen::Vector3d& low, Eigen::Vector3d& up);
   int getOccupancy(const Eigen::Vector3d& pos);
   int getOccupancy(const Eigen::Vector3i& id);
-  /** Frontier / info-gain: UNKNOWN, or under-observed OCC (see enable_under_observed_as_frontier_unknown). */
+  /** Frontier / info-gain: UNKNOWN, or under-observed OCC (same rule as occupied branch below). */
   bool actsAsUnknownForFrontier(const Eigen::Vector3i& id);
   bool actsAsUnknownForFrontier(const Eigen::Vector3d& pos);
+  /** Occupied cell whose observation distance marks it as under-observed for refinement (not plain UNKNOWN). */
+  bool isUnderObservedOccupiedForFrontier(const Eigen::Vector3i& id);
   void setOccupied(const Eigen::Vector3d& pos, const int& occ = 1);
   int getInflateOccupancy(const Eigen::Vector3d& pos);
   int getInflateOccupancy(const Eigen::Vector3i& id);
@@ -124,8 +126,6 @@ struct MapParam {
   bool no_drone_1_;
   /** Chunk sync: close-observation threshold (m); encode 1 if min_observed_dist in (0, thresh). */
   double obs_dist_chunk_sync_thresh_;
-  /** If true, frontier treats OCC without close min_observed_dist like UNKNOWN. */
-  bool enable_under_observed_as_frontier_unknown_;
 
   // Swarm tf
   bool use_swarm_tf_;
@@ -246,15 +246,20 @@ inline int SDFMap::getOccupancy(const Eigen::Vector3d& pos) {
   return getOccupancy(id);
 }
 
+inline bool SDFMap::isUnderObservedOccupiedForFrontier(const Eigen::Vector3i& id) {
+  if (!isInMap(id)) return false;
+  if (getOccupancy(id) != OCCUPIED) return false;
+  const double d = md_->min_observed_dist_[toAddress(id)];
+  const double th = mp_->obs_dist_chunk_sync_thresh_;
+  return !(d > 0.0 && d < th);
+}
+
 inline bool SDFMap::actsAsUnknownForFrontier(const Eigen::Vector3i& id) {
   if (!isInMap(id)) return false;
   const int occ = getOccupancy(id);
   if (occ == UNKNOWN) return true;
-  if (!mp_->enable_under_observed_as_frontier_unknown_) return false;
   if (occ != OCCUPIED) return false;
-  const double d = md_->min_observed_dist_[toAddress(id)];
-  const double th = mp_->obs_dist_chunk_sync_thresh_;
-  return !(d > 0.0 && d < th);
+  return isUnderObservedOccupiedForFrontier(id);
 }
 
 inline bool SDFMap::actsAsUnknownForFrontier(const Eigen::Vector3d& pos) {

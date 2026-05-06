@@ -55,6 +55,8 @@ struct DroneState {
 
 struct ExplorationData {
   vector<vector<Vector3d>> frontiers_;
+  /** Parallel to frontiers_: 0 = unknown-adjacent (yellow viz), 1 = under-obs surface (gray viz). */
+  vector<int> frontier_kinds_;
   vector<vector<Vector3d>> dead_frontiers_;
   vector<pair<Vector3d, Vector3d>> frontier_boxes_;
   vector<Vector3d> points_;

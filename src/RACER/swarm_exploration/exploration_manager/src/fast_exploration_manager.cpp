@@ -388,6 +388,7 @@ int FastExplorationManager::updateFrontierStruct(const Eigen::Vector3d& pos) {
 
   // Retrieve the updated info
   frontier_finder_->getFrontiers(ed_->frontiers_);
+  frontier_finder_->getFrontierKinds(ed_->frontier_kinds_);
   frontier_finder_->getDormantFrontiers(ed_->dead_frontiers_);
   frontier_finder_->getFrontierBoxes(ed_->frontier_boxes_);
 

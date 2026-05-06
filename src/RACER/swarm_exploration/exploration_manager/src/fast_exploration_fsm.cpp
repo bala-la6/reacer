@@ -322,12 +322,15 @@ void FastExplorationFSM::visualize(int content) {
   };
 
   if (content == 1) {
-    // Draw frontier
+    // Draw frontier: type A unknown-adjacent = yellow, type B under-obs surface = gray
     static int last_ftr_num = 0;
     static int last_dftr_num = 0;
+    const Vector4d col_yellow(1.0, 0.82, 0.08, 0.55);
+    const Vector4d col_gray(0.38, 0.44, 0.52, 0.72);
     for (int i = 0; i < ed_ptr->frontiers_.size(); ++i) {
-      visualization_->drawCubes(ed_ptr->frontiers_[i], 0.1,
-          visualization_->getColor(double(i) / ed_ptr->frontiers_.size(), 0.4), "frontier", i, 4);
+      Vector4d fc = col_yellow;
+      if (i < (int)ed_ptr->frontier_kinds_.size() && ed_ptr->frontier_kinds_[i] == 1) fc = col_gray;
+      visualization_->drawCubes(ed_ptr->frontiers_[i], 0.1, fc, "frontier", i, 4);
 
       // getColorVal(i, expl_manager_->ep_->drone_num_, expl_manager_->ep_->drone_id_)
       // double(i) / ed_ptr->frontiers_.size()
@@ -567,10 +570,13 @@ void FastExplorationFSM::frontierCallback(const ros::TimerEvent& e) {
     bool status = expl_manager_->findGlobalTourOfGrid(
         { fd_->odom_pos_ }, { fd_->odom_vel_ }, tmp_id1, tmp_id2, true);
 
+    const Vector4d col_yellow(1.0, 0.82, 0.08, 0.55);
+    const Vector4d col_gray(0.38, 0.44, 0.52, 0.72);
     // Draw frontier and bounding box
     for (int i = 0; i < ed->frontiers_.size(); ++i) {
-      visualization_->drawCubes(ed->frontiers_[i], 0.1,
-          visualization_->getColor(double(i) / ed->frontiers_.size(), 0.4), "frontier", i, 4);
+      Vector4d fc = col_yellow;
+      if (i < (int)ed->frontier_kinds_.size() && ed->frontier_kinds_[i] == 1) fc = col_gray;
+      visualization_->drawCubes(ed->frontiers_[i], 0.1, fc, "frontier", i, 4);
       // getColorVal(i, expl_manager_->ep_->drone_num_, expl_manager_->ep_->drone_id_)
       // double(i) / ed->frontiers_.size()
       // visualization_->drawBox(ed->frontier_boxes_[i].first, ed->frontier_boxes_[i].second,

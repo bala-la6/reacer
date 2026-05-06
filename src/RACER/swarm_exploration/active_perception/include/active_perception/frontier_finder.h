@@ -4,9 +4,9 @@
 #include <ros/ros.h>
 #include <Eigen/Eigen>
 #include <memory>
+#include <utility>
 #include <vector>
 #include <list>
-#include <utility>
 
 using Eigen::Vector3d;
 using std::list;
@@ -21,6 +21,8 @@ namespace fast_planner {
 class EDTEnvironment;
 class PerceptionUtils;
 
+enum class FrontierKind { UnknownAdj, UnderObsSurface };
+
 // Viewpoint to cover a frontier cluster
 struct Viewpoint {
   // Position and heading
@@ -29,6 +31,7 @@ struct Viewpoint {
   // Fraction of the cluster that can be covered
   // double fraction_;
   int visib_num_;
+  double sort_score_;
 };
 
 // A frontier cluster, the viewpoints to cover it
@@ -41,6 +44,7 @@ struct Frontier {
   Vector3d average_;
   // Idx of cluster
   int id_;
+  FrontierKind kind_{ FrontierKind::UnknownAdj };
   // Viewpoints that can cover the cluster
   vector<Viewpoint> viewpoints_;
   // Bounding box of cluster, center & 1/2 side length
@@ -59,6 +63,8 @@ public:
   void computeFrontiersToVisit();
 
   void getFrontiers(vector<vector<Vector3d>>& clusters);
+  /** Parallel to getFrontiers order: 0 = UnknownAdj, 1 = UnderObsSurface (for visualization). */
+  void getFrontierKinds(vector<int>& kinds);
   void getDormantFrontiers(vector<vector<Vector3d>>& clusters);
   void getFrontierBoxes(vector<pair<Vector3d, Vector3d>>& boxes);
   // Get viewpoint with highest coverage for each frontier
@@ -100,13 +106,18 @@ private:
   void downsample(const vector<Vector3d>& cluster_in, vector<Vector3d>& cluster_out);
   void sampleViewpoints(Frontier& frontier);
 
-  int countVisibleCells(const Vector3d& pos, const double& yaw, const vector<Vector3d>& cluster);
+  std::pair<int, double> scoreViewpointCoverage(const Vector3d& pos, const double& yaw,
+      const vector<Vector3d>& cluster, FrontierKind kind);
   bool isNearUnknown(const Vector3d& pos);
+  /** @param clearance_scale Multiplier on min_candidate_clearance_; 0 disables the check. */
+  bool isNearUnknownScaled(const Vector3d& pos, double clearance_scale);
   vector<Eigen::Vector3i> sixNeighbors(const Eigen::Vector3i& voxel);
   vector<Eigen::Vector3i> tenNeighbors(const Eigen::Vector3i& voxel);
   vector<Eigen::Vector3i> allNeighbors(const Eigen::Vector3i& voxel);
   bool isNeighborUnknown(const Eigen::Vector3i& voxel);
-  void expandFrontier(const Eigen::Vector3i& first /* , const int& depth, const int& parent_id */);
+  bool neighborHasTrueUnknown(const Eigen::Vector3i& voxel);
+  bool cellQualifiesTypeB(const Eigen::Vector3i& voxel);
+  void expandFrontier(const Eigen::Vector3i& first, FrontierKind kind);
 
   // Wrapper of sdf map
   int toadr(const Eigen::Vector3i& idx);
@@ -119,8 +130,8 @@ private:
   bool canBeMerged(const Frontier& ftr1, const Frontier& ftr2);
   void findViewpoints(const Vector3d& sample, const Vector3d& ftr_avg, vector<Viewpoint>& vps);
 
-  // Data
-  vector<char> frontier_flag_;
+  // Data: 0 unmarked, 1 UnknownAdj cluster, 2 UnderObsSurface cluster
+  vector<uint8_t> frontier_flag_;
   list<Frontier> frontiers_, dormant_frontiers_, tmp_frontiers_;
   vector<int> removed_ids_;
   list<Frontier>::iterator first_new_ftr_;
@@ -131,11 +142,17 @@ private:
   double cluster_size_xy_, cluster_size_z_;
   double candidate_rmax_, candidate_rmin_, candidate_dphi_, min_candidate_dist_,
       min_candidate_clearance_;
+  /** Type B viewpoint ring; if < 0, use candidate_rmin_/candidate_rmax_. */
+  double type_b_candidate_rmin_{ -1.0 }, type_b_candidate_rmax_{ -1.0 };
   int down_sample_;
   double min_view_finish_fraction_, resolution_;
   int min_visib_num_, candidate_rnum_;
-  /** If >= 0, countVisibleCells requires dot(view_ray, cam_axis) >= this (stricter with larger value). */
+  /** If >= 0, viewpoint scoring requires dot(view_ray, cam_axis) >= this (stricter with larger value). */
   double min_view_axis_cos_;
+
+  /** UnderObsSurface (Type B): independent viewpoint sampling / scoring thresholds. */
+  int type_b_min_visib_num_{ -1 };
+  double type_b_min_view_axis_cos_{ -10.0 };
 
   // Utils
   shared_ptr<EDTEnvironment> edt_env_;

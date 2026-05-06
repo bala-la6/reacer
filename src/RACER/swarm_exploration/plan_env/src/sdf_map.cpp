@@ -48,8 +48,6 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
   nh.param("sdf_map/max_ray_length", mp_->max_ray_length_, -0.1);
   nh.param("sdf_map/virtual_ceil_height", mp_->virtual_ceil_height_, -0.1);
   nh.param("sdf_map/obs_dist_chunk_sync_thresh", mp_->obs_dist_chunk_sync_thresh_, 1.0);
-  nh.param("sdf_map/enable_under_observed_as_frontier_unknown",
-      mp_->enable_under_observed_as_frontier_unknown_, true);
 
   auto logit = [](const double& x) { return log(x / (1 - x)); };
   mp_->prob_hit_log_ = logit(mp_->p_hit_);
@@ -477,9 +475,6 @@ void SDFMap::inputCamLidarPointCloud(const Eigen::Matrix<double, 3, Eigen::Dynam
       }
       if (md_->flag_rayend_[toAddress(idx)] == md_->raycast_num_) continue;
       setCacheOccupancy(toAddress(idx), 0);
-      if (isInObstacle(idx)) {
-        setObservedDist(toAddress(idx), 0.1);
-      }
     }
   }
 

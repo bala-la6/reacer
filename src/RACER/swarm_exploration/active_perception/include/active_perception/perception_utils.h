@@ -30,6 +30,20 @@ public:
   /** Cosine between unit (point-pos) and camera optical axis in world (after setPose). */
   double viewAxisCosine(const Vector3d& point) const;
 
+  /** FOV / range parameters loaded from ROS (for viewpoint ray sampling, etc.). */
+  double topAngle() const {
+    return top_angle_;
+  }
+  double leftAngle() const {
+    return left_angle_;
+  }
+  double rightAngle() const {
+    return right_angle_;
+  }
+  double maxDist() const {
+    return max_dist_;
+  }
+
 private:
   // Data
   // Current camera pos and yaw

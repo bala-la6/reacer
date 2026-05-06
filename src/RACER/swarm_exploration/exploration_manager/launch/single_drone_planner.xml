@@ -79,7 +79,7 @@
     <param name="sdf_map/p_miss" value="0.492"/>
     <param name="sdf_map/p_min"  value="0.12"/>
     <param name="sdf_map/p_max"  value="0.90"/>
-    <param name="sdf_map/p_occ"  value="0.80"/>
+    <param name="sdf_map/p_occ"  value="0.75"/>
     <param name="sdf_map/min_ray_length" value="0.2"/>
     <param name="sdf_map/max_ray_length" value="8.0"/>
     <param name="sdf_map/virtual_ceil_height"   value="-10"/>
@@ -98,9 +98,7 @@
     <param name="sdf_map/box_max_y" value="5.86" type="double"/>
     <param name="sdf_map/box_max_z" value="2.0" type="double"/>
     <param name="sdf_map/no_drone_1" value="false" type="bool"/>
-    <param name="sdf_map/obs_dist_chunk_sync_thresh" value="1.0" type="double"/>
-    <param name="sdf_map/enable_under_observed_as_frontier_unknown" value="true" type="bool"/>
-
+    <param name="sdf_map/obs_dist_chunk_sync_thresh" value="2" type="double"/>
     <param name="map_ros/cx" value="$(arg cx)"/>
     <param name="map_ros/cy" value="$(arg cy)"/>
     <param name="map_ros/fx" value="$(arg fx)"/>
@@ -111,13 +109,13 @@
     <param name="map_ros/k_depth_scaling_factor" value="1000.0"/>
     <param name="map_ros/skip_pixel" value="2"/>
     <param name="map_ros/esdf_slice_height" value="0.5"/>
-    <!-- min_observed_dist cloud: color uses [sdf_map/obs_dist_chunk_sync_thresh, map_ros/min_observed_vis_color_d_max]; unset voxels >= min_observed_vis_default_far skipped -->
-    <param name="map_ros/min_observed_vis_default_far" value="19.99" type="double"/>
+    <!-- min_observed_dist cloud: color uses [sdf_map/obs_dist_chunk_sync_thresh, map_ros/min_observed_vis_color_d_max] -->
     <param name="map_ros/min_observed_vis_color_d_max" value="5.0" type="double"/>
     <param name="map_ros/min_observed_vis_min_world_z" value="0.10" type="double"/>
     <param name="map_ros/show_occ_time"  value="false"/>
     <param name="map_ros/show_esdf_time" value="false"/>
     <param name="map_ros/show_all_map" value="false"/>
+    <param name="map_ros/publish_occupancy_all" value="false"/>
     <param name="map_ros/publish_local_map" value="false"/>
     <param name="map_ros/publish_local_inflate_map" value="false"/>
     <param name="map_ros/publish_update_range" value="false"/>
@@ -171,7 +169,7 @@
     <param name="exploration/drone_id" value="$(arg drone_id)" type="int"/>
     <param name="exploration/init_plan_num" value="20" type="int"/>
 
-    <param name="frontier/cluster_min" value="70" type="int"/>
+    <param name="frontier/cluster_min" value="50" type="int"/>
     <param name="frontier/cluster_size_xy" value="4.0" type="double"/>
     <param name="frontier/cluster_size_z" value="2.0" type="double"/>
     <param name="frontier/min_candidate_dist" value="0.75" type="double"/>
@@ -180,11 +178,16 @@
     <param name="frontier/candidate_rnum" value="3" type="int"/>
     <param name="frontier/candidate_rmin" value="2.0" type="double"/>
     <param name="frontier/candidate_rmax" value="3.0" type="double"/>
+    <!-- Type B (UnderObsSurface): nearer ring; unset (-1 in code) would fall back to candidate_rmin/max -->
+    <param name="frontier/type_b_candidate_rmin" value="1" type="double"/>
+    <param name="frontier/type_b_candidate_rmax" value="2" type="double"/>
     <param name="frontier/down_sample" value="3" type="int"/>;
-    <param name="frontier/min_visib_num" value="50" type="int"/>;
-    <param name="frontier/min_view_finish_fraction" value="0.5" type="double"/>;
+    <param name="frontier/min_visib_num" value="60" type="int"/>;
+    <param name="frontier/min_view_finish_fraction" value="0.4" type="double"/>;
     <param name="frontier/min_view_axis_cos" value="0.5" type="double"/>
-
+    <!-- Type B: vis / axis / LOS tuned for surface refinement clusters. -->
+    <param name="frontier/type_b_min_visib_num" value="25" type="int"/>
+    <param name="frontier/type_b_min_view_axis_cos" value="-1.0" type="double"/>
 
     <!-- Perception utils -->
     <param name="perception_utils/top_angle" value="0.56125" type="double"/>;

@@ -86,14 +86,17 @@ private:
   double esdf_slice_height_;
   bool show_esdf_time_, show_occ_time_;
   bool show_all_map_;
+  /** Publish full occupied cloud /sdf_map/occupancy_all (same as publishMapAll); independent of show_all_map_. */
+  bool publish_occupancy_all_;
   bool publish_local_map_, publish_local_inflate_map_, publish_update_range_, publish_depth_cloud_;
   bool publish_min_observed_dist_, publish_unknown_map_, publish_esdf_map_;
-  double min_observed_vis_default_far_;
   /** Color ramp upper bound (m); lower bound is sdf_map/obs_dist_chunk_sync_thresh (min_observed close threshold). */
   double min_observed_vis_color_d_max_;
   /** Skip occupied samples with world-frame z below this (filters floor / ground). Use large negative to disable. */
   double min_observed_vis_min_world_z_;
   double global_map_pub_period_;
+  /** Unknown map: skip this many bottom / top grid layers in z (within sdf_map box) for floor & ceiling. */
+  int unknown_map_ground_skip_layers_, unknown_map_ceil_skip_layers_;
 
   // LiDAR–camera projection (no image; same geometry as STAR cameralidar fusion)
   Eigen::Quaterniond lidar2world_rotation_;

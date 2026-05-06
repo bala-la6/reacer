@@ -54,6 +54,8 @@ bool isLoopCorrection = false;
 int drone_id_;
 int drone_num_;
 
+bool log_flight_diag_ = false;
+
 double calcPathLength(const vector<Eigen::Vector3d>& path) {
   if (path.empty()) return 0;
   double len = 0.0;
@@ -305,11 +307,12 @@ void cmdCallback(const ros::TimerEvent& e) {
     cout << "[Traj server]: invalid time." << endl;
   }
 
-  // Report info of the whole flight
-  double len = calcPathLength(traj_cmd_);
-  double flight_t = (end_time - start_time).toSec();
-  ROS_WARN_THROTTLE(1.0, "Drone %d, [%lf,%lf,%lf,%lf], [time, length, vel, energy]", drone_id_,
-      flight_t, len, len / flight_t, energy);
+  if (log_flight_diag_) {
+    double len = calcPathLength(traj_cmd_);
+    double flight_t = (end_time - start_time).toSec();
+    ROS_INFO_THROTTLE(5.0, "Drone %d, [%lf,%lf,%lf,%lf], [time, length, vel, energy]", drone_id_,
+        flight_t, len, flight_t > 1e-6 ? len / flight_t : 0.0, energy);
+  }
 
   if (isLoopCorrection) {
     pos = R_loop.transpose() * (pos - T_loop);
@@ -509,6 +512,7 @@ int main(int argc, char** argv) {
   nh.param("loop_correction/isLoopCorrection", isLoopCorrection, false);
   nh.param("traj_server/drone_id", drone_id_, 1);
   nh.param("traj_server/drone_num", drone_num_, 1);
+  nh.param("traj_server/log_flight_diag", log_flight_diag_, false);
   double init_x = 0.0, init_y = 0.0, init_z = 1.0;
   nh.param("traj_server/init_x", init_x, 0.0);
   nh.param("traj_server/init_y", init_y, 0.0);

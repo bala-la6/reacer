@@ -10,13 +10,13 @@
   <arg name="marker_scale" default="0.38"/>
   <arg name="det_min_dist" default="0.0"/>
   <!-- Far tags: PnP / projection unstable → tighter gates (raise det_max_dist only if you need edge tags). -->
-  <arg name="det_max_dist" default="8"/>
+  <arg name="det_max_dist" default="3.5"/>
   <arg name="det_max_view_angle_deg" default="80.0"/>
   <arg name="det_max_reproj_error_px" default="8.0"/>
   <arg name="aruco_family" default="DICT_4X4_250"/>
   <!-- true: print why markers were dropped (distance / view angle / reproj / odom sync / behind camera). -->
   <arg name="debug_gate_rejections" default="false"/>
-  <arg name="log_csv_enable" default="true"/>
+  <arg name="log_csv_enable" default="false"/>
   <arg name="log_csv_path" default="/tmp/apriltag_detections.csv"/>
   <arg name="tag_gt_json" default="$(find exploration_manager)/config/map4_apriltag_gt.json"/>
   <!-- LiDAR to camera shared airframes; pooled CSV fit via optimize_lidar2cam_extrinsics.py (do not use node substring filter). -->
